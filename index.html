@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quant Lab · Lesson 1 — 30分钟跑出你的第一个策略</title>
+<style>
+:root{--bg:#14140f;--bg2:#1f1e1a;--bg3:#2a2823;--tx:#f4f3ec;--tx2:#aeac9f;--tx3:#76746a;--up:#5dcaa5;--upbg:#0f3a2e;--dn:#f09595;--dnbg:#3a1818;--ac:#7fd1b0;--ac2:#85b7eb;--acbg:#11332a;--bd:rgba(255,255,255,.1);--bd2:rgba(255,255,255,.16)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:radial-gradient(1200px 500px at 50% -10%,#1d2a24 0%,var(--bg) 55%);color:var(--tx);line-height:1.65;max-width:780px;margin:0 auto;padding:0 16px 90px;-webkit-font-smoothing:antialiased}
+.hero{text-align:center;padding:40px 0 22px}
+.badge{display:inline-block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac);background:var(--acbg);border:.5px solid rgba(127,209,176,.3);padding:4px 12px;border-radius:20px;margin-bottom:14px}
+h1{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+h1 .g{background:linear-gradient(90deg,#7fd1b0,#85b7eb);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.sub{font-size:14px;color:var(--tx2);margin-top:10px}
+.prog{display:flex;justify-content:center;gap:6px;margin:18px 0 26px}
+.pdot{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--tx3)}
+.pdot b{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--bg2);border:.5px solid var(--bd2);font-size:12px;font-weight:700;color:var(--tx3);transition:.3s}
+.pdot.on b{background:var(--ac);color:#06241a;border-color:var(--ac)}
+.pdot.on{color:var(--tx)}
+.pline{width:18px;height:1px;background:var(--bd2);align-self:center}
+input,textarea{padding:10px 13px;border-radius:10px;border:.5px solid var(--bd2);background:var(--bg);color:var(--tx);font-size:14px;font-family:inherit;outline:none;transition:.15s}
+input:focus,textarea:focus{border-color:var(--ac)}
+textarea{width:100%;resize:vertical;min-height:52px}
+button{padding:11px 20px;border-radius:10px;border:none;background:linear-gradient(90deg,#7fd1b0,#6fc7c0);color:#052b22;font-size:14px;font-weight:600;cursor:pointer;transition:.15s;box-shadow:0 2px 10px rgba(127,209,176,.18)}
+button:hover{filter:brightness(1.07);transform:translateY(-1px)}
+button:active{transform:translateY(0)}
+button.ghost{background:transparent;border:.5px solid var(--bd2);color:var(--tx2);box-shadow:none}
+button:disabled{opacity:.4;cursor:default;transform:none;box-shadow:none;filter:none}
+.step{background:var(--bg2);border:.5px solid var(--bd);border-radius:16px;padding:20px;margin-bottom:14px;opacity:.45;transition:.35s;box-shadow:0 1px 0 rgba(255,255,255,.03) inset}
+.step.on{opacity:1;border-color:var(--bd2)}
+.stepn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:9px;background:linear-gradient(135deg,#7fd1b0,#85b7eb);color:#052b22;font-size:13px;font-weight:700;margin-right:10px;flex-shrink:0}
+.steph{font-size:16px;font-weight:600;margin-bottom:4px;display:flex;align-items:center}
+.stepd{font-size:12.5px;color:var(--tx3);margin:0 0 14px 36px}
+.tpls{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px}
+.tpl{position:relative;border:.5px solid var(--bd2);border-radius:13px;padding:14px;cursor:pointer;transition:.15s;background:var(--bg)}
+.tpl:hover{border-color:var(--bd2);transform:translateY(-2px)}
+.tpl.on{border-color:var(--ac);background:var(--acbg);box-shadow:0 0 0 1px var(--ac)}
+.tpl-ico{font-size:22px;margin-bottom:6px}
+.tpl-n{font-size:14px;font-weight:600}
+.tpl-d{font-size:11.5px;color:var(--tx3);margin-top:4px;line-height:1.55}
+.tpl.on::after{content:'✓';position:absolute;top:10px;right:12px;color:var(--ac);font-weight:700}
+.params{margin:12px 0;background:var(--bg);border:.5px solid var(--bd);border-radius:12px;padding:14px}
+.pr{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.pr:last-child{margin-bottom:0}
+.pr label{font-size:12.5px;color:var(--tx2);min-width:130px}
+.pr input[type=range]{flex:1;accent-color:var(--ac);height:4px}
+.pr .v{font-size:15px;font-weight:700;min-width:46px;text-align:right;color:var(--ac)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.hint{font-size:11.5px;color:var(--tx3)}
+.code{background:#0d0d0a;border:.5px solid var(--bd);border-radius:12px;margin-top:12px;overflow:hidden}
+.code-bar{display:flex;align-items:center;gap:6px;padding:9px 13px;border-bottom:.5px solid var(--bd);background:rgba(255,255,255,.02)}
+.code-bar i{width:11px;height:11px;border-radius:50%;display:inline-block}
+.code-bar .fn{margin-left:8px;font-size:11.5px;color:var(--tx3);font-family:ui-monospace,monospace}
+.code-body{padding:10px 0;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;overflow-x:auto}
+.cl{padding:3px 16px;white-space:pre;cursor:pointer;border-left:2px solid transparent;transition:.1s}
+.cl:hover{background:rgba(127,209,176,.08);border-left-color:var(--ac)}
+.clx{background:var(--acbg);border-left-color:var(--ac)}
+.exp{font-size:12.5px;color:#bfe9d8;background:var(--acbg);margin:3px 16px;padding:9px 12px;border-radius:8px;line-height:1.6;font-family:-apple-system,"PingFang SC",sans-serif;white-space:normal}
+.status{font-size:12px;color:var(--tx3);margin:10px 0;min-height:16px}
+.mcg{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;margin:16px 0}
+.mc{background:var(--bg);border:.5px solid var(--bd);border-radius:12px;padding:12px 14px;text-align:center}
+.mcl{font-size:10.5px;color:var(--tx2);margin-bottom:4px}
+.mcv{font-size:21px;font-weight:700;letter-spacing:-.01em}
+.upt{color:var(--up)}.dnt{color:var(--dn)}
+.cw{position:relative;height:290px;margin-top:8px;background:var(--bg);border:.5px solid var(--bd);border-radius:12px;padding:12px}
+.honest{border-radius:11px;padding:12px 14px;font-size:12.5px;line-height:1.7;margin-top:9px;border:.5px solid transparent}
+.h-warn{background:var(--dnbg);color:#f6cdc4;border-color:rgba(240,149,149,.25)}
+.h-ok{background:var(--upbg);color:#a8e6d0;border-color:rgba(93,202,165,.25)}
+.h-note{background:var(--bg);color:var(--tx2);border-color:var(--bd)}
+.adv{margin-top:14px;border-top:.5px solid var(--bd);padding-top:12px}
+.adv summary{font-size:12.5px;color:var(--tx3);cursor:pointer}
+a{color:var(--ac2)}
+</style>
+</head>
+<body>
+<div class="hero">
+  <span class="badge">Quant Lab · Lesson 1</span>
+  <h1>30分钟跑出你的<br><span class="g">第一个量化策略</span></h1>
+  <div class="sub">不用会写代码，也不用任何 AI Key —— 选个策略，调一下，看真实回测。</div>
+</div>
+<div class="prog" id="prog">
+  <div class="pdot on" data-s="1"><b>1</b>选策略</div><span class="pline"></span>
+  <div class="pdot" data-s="2"><b>2</b>看代码</div><span class="pline"></span>
+  <div class="pdot" data-s="3"><b>3</b>回测</div><span class="pline"></span>
+  <div class="pdot" data-s="4"><b>4</b>体检</div>
+</div>
+
+<div class="step on" id="s1">
+  <div class="steph"><span class="stepn">1</span>选一个策略，调一下参数</div>
+  <div class="stepd">每个策略就是一套"什么时候买、什么时候卖"的规则。先选一个试试。</div>
+  <div class="row" style="margin-bottom:10px">
+    <label class="hint">股票代码</label><input id="sym" value="QQQ" style="width:110px">
+    <span class="hint">例：QQQ / SPY / AAPL / BTC/USD</span>
+  </div>
+  <div class="tpls" id="tpls"></div>
+  <div class="params" id="params"></div>
+  <div class="row"><button id="gen">生成策略代码 →</button></div>
+
+  <details class="adv" id="adv">
+    <summary>🧪 进阶：用自己的话描述策略（需免费 Gemini Key，可选）</summary>
+    <div style="margin-top:8px">
+      <input id="gkey" placeholder="Gemini API Key（aistudio.google.com 免费拿）" style="width:100%;margin-bottom:6px">
+      <textarea id="nl" placeholder="例如：AAPL 每跌 3% 加仓，涨 15% 全部卖出"></textarea>
+      <div class="row"><button class="ghost" id="genAI">✨ 用 AI 生成</button><span class="hint" id="aiHint"></span></div>
+    </div>
+  </details>
+</div>
+
+<div class="step" id="s2">
+  <div class="steph"><span class="stepn">2</span>这就是你的策略代码</div>
+  <div class="stepd">看不懂？点任意一行，看它在干嘛。</div>
+  <div class="code"><div class="code-bar"><i style="background:#ff5f56"></i><i style="background:#ffbd2e"></i><i style="background:#27c93f"></i><span class="fn">strategy.py</span></div><div class="code-body" id="code"></div></div>
+  <div class="row"><button id="run">▶ 回测这个策略</button></div>
+</div>
+
+<div class="step" id="s3">
+  <div class="steph"><span class="stepn">3</span>回测结果</div>
+  <div class="stepd">用真实历史行情跑一遍（已扣 0.1% 手续费）。绿线是你的策略，蓝虚线是"啥也不做一直拿着"。</div>
+  <div class="status" id="rstatus"></div>
+  <div id="results" style="display:none">
+    <div class="mcg">
+      <div class="mc"><div class="mcl">策略收益</div><div class="mcv" id="mTotal">—</div></div>
+      <div class="mc"><div class="mcl">买入持有</div><div class="mcv" id="mBh">—</div></div>
+      <div class="mc"><div class="mcl">最大回撤</div><div class="mcv" id="mDD">—</div></div>
+      <div class="mc"><div class="mcl">夏普</div><div class="mcv" id="mSharpe">—</div></div>
+      <div class="mc"><div class="mcl">交易次数</div><div class="mcv" id="mTrades">—</div></div>
+    </div>
+    <div class="cw"><canvas id="chart"></canvas></div>
+  </div>
+</div>
+
+<div class="step" id="s4">
+  <div class="steph"><span class="stepn">4</span>诚实体检 — 别被曲线骗了</div>
+  <div class="stepd">很多人死在这一步。下面是这个策略的真实毛病。</div>
+  <div id="honestBox"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js"></script>
+<script>
+const $=s=>document.getElementById(s);
+let pyodide=null, chart=null, CUR=null, lastMetrics=null;
+let GKEY=localStorage.getItem('gm_key')||'', TKEY=localStorage.getItem('td_key')||'';
+
+const TEMPLATES={
+  dip:{name:'跌买涨卖',icon:'🪙',desc:'跌到一定幅度抄底，赚到一定幅度就跑',
+    params:[{k:'drop',label:'从高点跌多少买入(%)',min:1,max:20,val:5,step:1},{k:'rise',label:'比买入价涨多少卖出(%)',min:2,max:50,val:10,step:1}],
+    gen:p=>[
+      ['def decide(price, history, position):',null],
+      ['    if not position[\'invested\']:','当前空仓（手里没货）时，看要不要买'],
+      ['        peak = max(history)','找出到今天为止的最高价'],
+      [`        if price <= peak * (1 - ${p.drop/100}):`,`如果现价比最高点跌了 ${p.drop}%`],
+      ['            return \'buy\'','就买入，全仓进场'],
+      ['    else:','否则（手里有货时），看要不要卖'],
+      [`        if price >= position['buy_price'] * (1 + ${p.rise/100}):`,`如果现价比你的买入价涨了 ${p.rise}%`],
+      ['            return \'sell\'','就卖出，落袋为安'],
+      ['    return \'hold\'','其他时候什么都不做']
+    ]},
+  ma:{name:'均线交叉',icon:'📈',desc:'短期均线上穿长期均线买入，下穿卖出（金叉/死叉）',
+    params:[{k:'fast',label:'短期均线（天）',min:3,max:20,val:5,step:1},{k:'slow',label:'长期均线（天）',min:10,max:60,val:20,step:5}],
+    gen:p=>[
+      ['def decide(price, history, position):',null],
+      [`    if len(history) < ${p.slow}:`,`数据不够 ${p.slow} 天，没法算长期均线`],
+      ['        return \'hold\'','就先不动'],
+      [`    ma_fast = sum(history[-${p.fast}:]) / ${p.fast}`,`算最近 ${p.fast} 天的平均价（短期均线）`],
+      [`    ma_slow = sum(history[-${p.slow}:]) / ${p.slow}`,`算最近 ${p.slow} 天的平均价（长期均线）`],
+      ['    if ma_fast > ma_slow and not position[\'invested\']:','短期线在长期线上方、且空仓时（金叉）'],
+      ['        return \'buy\'','买入'],
+      ['    if ma_fast < ma_slow and position[\'invested\']:','短期线跌到长期线下方、且持仓时（死叉）'],
+      ['        return \'sell\'','卖出'],
+      ['    return \'hold\'','其余时候不动']
+    ]},
+  breakout:{name:'突破策略',icon:'🚀',desc:'创近期新高买入，跌破近期低点卖出',
+    params:[{k:'hi',label:'突破多少日最高买入',min:5,max:60,val:20,step:5},{k:'lo',label:'跌破多少日最低卖出',min:5,max:40,val:10,step:5}],
+    gen:p=>[
+      ['def decide(price, history, position):',null],
+      [`    if len(history) < ${p.hi}:`,`数据不够 ${p.hi} 天，先不动`],
+      ['        return \'hold\'',''],
+      [`    high_n = max(history[-${p.hi}:])`,`最近 ${p.hi} 天的最高价`],
+      [`    low_n = min(history[-${p.lo}:])`,`最近 ${p.lo} 天的最低价`],
+      ['    if price >= high_n and not position[\'invested\']:',`现价创了 ${p.hi} 天新高、且空仓`],
+      ['        return \'buy\'','突破买入'],
+      ['    if price <= low_n and position[\'invested\']:',`现价跌破 ${p.lo} 天最低、且持仓`],
+      ['        return \'sell\'','止损/止盈卖出'],
+      ['    return \'hold\'','其余不动']
+    ]}
+};
+
+let SEL='dip';
+function buildTpls(){
+  $('tpls').innerHTML=Object.entries(TEMPLATES).map(([k,t])=>`<div class="tpl ${k===SEL?'on':''}" data-k="${k}"><div class="tpl-ico">${t.icon}</div><div class="tpl-n">${t.name}</div><div class="tpl-d">${t.desc}</div></div>`).join('');
+  document.querySelectorAll('.tpl').forEach(el=>el.onclick=()=>{SEL=el.dataset.k;buildTpls();buildParams();});
+}
+function buildParams(){
+  const t=TEMPLATES[SEL];
+  $('params').innerHTML=t.params.map(p=>`<div class="pr"><label>${p.label}</label><input type="range" data-k="${p.k}" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.val}"><span class="v" id="pv_${p.k}">${p.val}</span></div>`).join('');
+  $('params').querySelectorAll('input').forEach(inp=>inp.oninput=()=>$('pv_'+inp.dataset.k).textContent=inp.value);
+}
+function curParams(){const o={};$('params').querySelectorAll('input').forEach(i=>o[i.dataset.k]=+i.value);return o;}
+
+function showCode(lines,fromAI){
+  CUR={lines,fromAI};
+  $('code').innerHTML=lines.map((ln,i)=>`<div class="cl" data-i="${i}">${(ln[0]||' ').replace(/</g,'&lt;')}</div>`).join('');
+  document.querySelectorAll('.cl').forEach(el=>el.onclick=()=>explainLine(+el.dataset.i,el));
+}
+function codeText(){return CUR.lines.map(l=>l[0]).join('\n');}
+
+async function explainLine(i,el){
+  const ln=CUR.lines[i];
+  document.querySelectorAll('.cl').forEach(x=>x.classList.remove('clx'));
+  el.classList.add('clx');
+  let nx=el.nextElementSibling;
+  if(nx&&nx.classList.contains('exp')){nx.remove();return;}
+  const tip=document.createElement('div');tip.className='exp';el.after(tip);
+  if(ln[1]!=null&&ln[1]!==''){tip.textContent='💡 '+ln[1];return;}
+  if(ln[1]===''){tip.textContent='💡 这行是上面逻辑的一部分，不用单独理解。';return;}
+  // fromAI 且无预存解释 → 用 Gemini
+  if(CUR.fromAI&&GKEY){tip.textContent='AI 解释中…';try{tip.textContent='💡 '+await gemini(`用一句通俗中文（40字内，面向不懂编程的人）解释这行 Python 在干嘛，不要重复代码：\n整段：\n${codeText()}\n这行：\n${ln[0]}`);}catch(e){tip.textContent='解释失败：'+e.message;}return;}
+  tip.textContent='💡 这是函数定义/结构行。';
+}
+
+$('gen').onclick=()=>{
+  const lines=TEMPLATES[SEL].gen(curParams());
+  showCode(lines,false);
+  $('s2').classList.add('on');$('s2').scrollIntoView({behavior:'smooth',block:'center'});
+};
+
+async function gemini(prompt){
+  if(!GKEY)throw new Error('需要 Gemini Key');
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GKEY}`,{
+    method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})
+  });
+  const j=await r.json();
+  if(j.error)throw new Error(j.error.message||'Gemini 失败');
+  return j.candidates[0].content.parts[0].text.trim();
+}
+
+$('genAI').onclick=async()=>{
+  const g=$('gkey').value.trim();if(g){GKEY=g;localStorage.setItem('gm_key',g);}
+  const nl=$('nl').value.trim();
+  if(!nl){$('aiHint').textContent='先描述策略';return;}
+  if(!GKEY){$('aiHint').textContent='先填 Gemini Key';return;}
+  $('genAI').disabled=true;$('aiHint').textContent='AI 生成中…';
+  try{
+    const out=await gemini(`把用户的自然语言策略写成 Python 函数，签名严格为：\ndef decide(price, history, position):\n    # price:今天收盘价 float; history:含今天的收盘价列表; position: dict 有 'invested'(bool) 和 'buy_price'(float或None)\n    # 返回 'buy'/'sell'/'hold'\n只用内置语法，禁止 import，均线用 sum(history[-N:])/N。只返回一个 \`\`\`python 代码块。\n策略：${nl}`);
+    const m=out.match(/```python\s*([\s\S]*?)```/);
+    const code=(m?m[1]:out).trim();
+    if(!code.includes('def decide'))throw new Error('生成格式不对，再试一次');
+    showCode(code.split('\n').map(l=>[l,null]),true);
+    $('s2').classList.add('on');$('aiHint').textContent='';$('s2').scrollIntoView({behavior:'smooth',block:'center'});
+  }catch(e){$('aiHint').textContent='出错：'+e.message;}
+  $('genAI').disabled=false;
+};
+
+function synth(){let p=300,rows=["Date,Open,High,Low,Close,Volume"],d=new Date('2023-01-01');for(let i=0;i<520;i++){p=p*(1+(Math.random()-0.48)*0.02);const ds=d.toISOString().slice(0,10),v=p.toFixed(2);rows.push(`${ds},${v},${v},${v},${v},1000000`);d.setDate(d.getDate()+1);}return rows.join("\n");}
+
+async function getData(sym){
+  if(!TKEY)return{csv:synth(),source:'合成数据（未填 Twelve Data Key）',live:false};
+  const ck=`td_${sym}_${new Date().toISOString().slice(0,10)}`,c=localStorage.getItem(ck);
+  if(c)return{csv:c,source:`${sym}（今日缓存）`,live:true};
+  try{
+    const r=await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=1day&outputsize=520&apikey=${TKEY}`);
+    const j=await r.json();
+    if(j.status==='error'||!Array.isArray(j.values))throw new Error(j.message||'无数据');
+    const rows=["Date,Open,High,Low,Close,Volume"];
+    for(let i=j.values.length-1;i>=0;i--){const v=j.values[i];rows.push(`${v.datetime},${v.open},${v.high},${v.low},${v.close},${v.volume||0}`);}
+    const csv=rows.join("\n");try{localStorage.setItem(ck,csv);}catch(e){}
+    return{csv,source:`${sym} 实时`,live:true};
+  }catch(e){return{csv:synth(),source:`数据失败(${e.message})，用合成兜底`,live:false};}
+}
+
+const HARNESS=`
+import json, math, statistics
+${'${USERCODE}'}
+lines = csv_text.replace("\\r","").strip().split("\\n")
+dates=[]; closes=[]
+for r in lines[1:]:
+    p=r.split(",")
+    if len(p)<5: continue
+    try: c=float(p[4])
+    except: continue
+    dates.append(p[0]); closes.append(c)
+dates=dates[-504:]; closes=closes[-504:]
+cash=10000.0; pos=0.0; comm=0.001
+position={'invested':False,'buy_price':None}
+equity=[]; bh=[]; init=closes[0]; trades=0; hist=[]
+for c in closes:
+    hist.append(c)
+    try: action=decide(c, hist, position)
+    except Exception: action='hold'
+    if action=='buy' and not position['invested']:
+        pos=(cash*(1-comm))/c; cash=0.0; position['invested']=True; position['buy_price']=c; trades+=1
+    elif action=='sell' and position['invested']:
+        cash=pos*c*(1-comm); pos=0.0; position['invested']=False; position['buy_price']=None; trades+=1
+    equity.append(cash+pos*c); bh.append(10000.0*c/init)
+def maxdd(s):
+    pk=s[0]; m=0.0
+    for v in s:
+        pk=max(pk,v); m=min(m,(v-pk)/pk)
+    return m
+rets=[equity[i]/equity[i-1]-1 for i in range(1,len(equity)) if equity[i-1]>0]
+sd=statistics.pstdev(rets) if len(rets)>1 else 0
+sharpe=(statistics.mean(rets)/sd*math.sqrt(252)) if sd>0 else 0
+json.dumps({"dates":dates,"equity":equity,"bh":bh,"total":equity[-1]/equity[0]-1,"bh_total":bh[-1]/bh[0]-1,"mdd":maxdd(equity),"sharpe":sharpe,"trades":trades,"n":len(closes)})
+`;
+
+$('run').onclick=async()=>{
+  if(!CUR)return;
+  $('s3').classList.add('on');$('run').disabled=true;$('s3').scrollIntoView({behavior:'smooth',block:'start'});
+  $('rstatus').textContent='拉取行情数据…';
+  const sym=$('sym').value.trim()||'QQQ';
+  const data=await getData(sym);
+  $('rstatus').textContent='浏览器内运行回测…';
+  let res;
+  try{pyodide.globals.set('csv_text',data.csv);res=JSON.parse(pyodide.runPython(HARNESS.replace('${USERCODE}',()=>codeText())));}
+  catch(e){$('rstatus').textContent='回测出错：'+e.message;$('run').disabled=false;return;}
+  lastMetrics=res;
+  const pct=v=>(v>=0?'+':'')+(v*100).toFixed(1)+'%';
+  $('results').style.display='block';
+  $('mTotal').textContent=pct(res.total);$('mTotal').className='mcv '+(res.total>=0?'upt':'dnt');
+  $('mBh').textContent=pct(res.bh_total);$('mBh').className='mcv '+(res.bh_total>=0?'upt':'dnt');
+  $('mDD').textContent=(res.mdd*100).toFixed(1)+'%';$('mDD').className='mcv dnt';
+  $('mSharpe').textContent=res.sharpe.toFixed(2);$('mTrades').textContent=res.trades;
+  if(chart)chart.destroy();
+  chart=new Chart($('chart'),{type:'line',data:{labels:res.dates,datasets:[
+    {label:'策略',data:res.equity,borderColor:'#5dcaa5',borderWidth:2,pointRadius:0,tension:.1},
+    {label:'买入持有',data:res.bh,borderColor:'#85b7eb',borderWidth:1.5,pointRadius:0,borderDash:[4,3],tension:.1}
+  ]},options:{responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:'index'},plugins:{legend:{labels:{color:'#a8a69e',boxWidth:12}}},scales:{x:{ticks:{color:'#74726b',maxTicksLimit:6},grid:{display:false}},y:{ticks:{color:'#74726b',callback:v=>'$'+v.toFixed(0)},grid:{color:'rgba(255,255,255,.06)'}}}}});
+  $('rstatus').textContent=`✓ 完成 · 数据：${data.source} · ${res.n} 个交易日`;
+  $('s4').classList.add('on');honestCheck(res,data.live);
+};
+
+function honestCheck(m,live){
+  const items=[];
+  if(!live)items.push(['h-warn','⚠️ 现在用的是<b>合成假数据</b>。填上 Twelve Data Key 才是真实行情，结论才有意义。']);
+  if(m.trades<5)items.push(['h-warn',`⚠️ 只交易了 <b>${m.trades} 次</b>，样本太少 —— 这点结果很可能是<b>运气</b>，换段时间就变。`]);
+  if(m.mdd<-0.3)items.push(['h-warn',`⚠️ 最大回撤 <b>${(m.mdd*100).toFixed(0)}%</b>，意味着中途你的钱一度腰斩级缩水，<b>实盘很难扛得住不割肉</b>。`]);
+  if(m.total<m.bh_total)items.push(['h-warn',`⚠️ 你的策略 <b>跑输了</b>"啥也不做一直拿着"（${(m.total*100).toFixed(1)}% vs ${(m.bh_total*100).toFixed(1)}%）。<b>复杂 ≠ 更好。</b>`]);
+  else if(m.total-m.bh_total<0.05)items.push(['h-note',`只比买入持有<b>微弱领先</b>，差距在噪声范围内，不能算真正赢了。`]);
+  else items.push(['h-ok',`✅ 这段时间跑赢了买入持有，但记住：这只是<b>过去的一段</b>历史。`]);
+  items.push(['h-note','🧪 <b>必做的自检：</b>换一个股票代码、或换个参数再跑一遍。如果结果差很多，说明这个策略<b>不稳健</b>，是"刚好蒙对了"——这就是过拟合。']);
+  items.push(['h-note','💸 真实交易还有滑点、税、情绪、突发事件。<b>回测好看，绝不等于实盘能赚钱。</b>']);
+  $('honestBox').innerHTML=items.map(it=>`<div class="honest ${it[0]}">${it[1]}</div>`).join('');
+}
+
+if(GKEY)$('gkey').value='已保存';
+$('gkey').onfocus=function(){if(this.value==='已保存')this.value='';};
+buildTpls();buildParams();
+setInterval(()=>{[1,2,3,4].forEach(n=>{const on=$('s'+n).classList.contains('on');document.querySelector('.pdot[data-s="'+n+'"]').classList.toggle('on',on);});},300);
+$('gen').disabled=true;
+(async()=>{try{pyodide=await loadPyodide();$('gen').disabled=false;}catch(e){$('rstatus').textContent='运行时加载失败：'+e.message;}})();
+</script>
+</body>
+</html>

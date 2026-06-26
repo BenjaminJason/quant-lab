@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quant Lab · 技术验证 v0</title>
+<style>
+:root{--bg:#1a1a18;--bg2:#262522;--tx:#f0efe9;--tx2:#a8a69e;--up:#5dcaa5;--dn:#f09595;--bd:rgba(255,255,255,.12);--ac:#85b7eb}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC",sans-serif;background:var(--bg);color:var(--tx);line-height:1.6;max-width:760px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:20px;font-weight:600}
+.sub{font-size:12px;color:var(--tx2);margin:2px 0 18px}
+.row{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+input{padding:8px 12px;border-radius:8px;border:.5px solid var(--bd);background:var(--bg2);color:var(--tx);font-size:14px;width:120px}
+button{padding:8px 18px;border-radius:8px;border:none;background:var(--ac);color:#06243f;font-size:14px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.5}
+.status{font-size:12px;color:var(--tx2);margin-bottom:16px;min-height:18px}
+.mcg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:16px 0}
+.mc{background:var(--bg2);border-radius:8px;padding:12px}
+.mcl{font-size:11px;color:var(--tx2);margin-bottom:3px}
+.mcv{font-size:20px;font-weight:600}
+.cw{position:relative;height:300px;margin-top:8px}
+.note{font-size:11px;color:var(--tx2);margin-top:16px;line-height:1.6;border-top:.5px solid var(--bd);padding-top:12px}
+.rule{background:var(--bg2);border-radius:8px;padding:12px 14px;font-size:13px;color:var(--tx2);margin-bottom:14px}
+.rule code{color:var(--ac)}
+.upt{color:var(--up)}.dnt{color:var(--dn)}
+</style>
+</head>
+<body>
+<h1>📈 Quant Lab — 技术验证 v0</h1>
+<div class="sub">只验证一件事：浏览器里能不能跑真实回测、画出曲线（Pyodide + 真实日线数据）</div>
+
+<div class="rule">策略规则（写死，用于验证）：从现金开始 → 价格从近期高点 <code>跌 5%</code> 时全仓买入 → 较买入价 <code>涨 10%</code> 时清仓 → 循环。已扣 0.1% 手续费。</div>
+
+<div class="row">
+  <input id="key" placeholder="Twelve Data API Key" style="width:220px">
+  <button id="keySave">保存 Key</button>
+  <span style="font-size:11px;color:var(--tx2)">免费注册：twelvedata.com</span>
+</div>
+<div class="row">
+  <input id="sym" value="QQQ" title="股票代码">
+  <button id="run" disabled>运行回测</button>
+  <span style="font-size:11px;color:var(--tx2)">例：QQQ / SPY / AAPL / BTC/USD</span>
+</div>
+<div class="status" id="status">正在加载 Python 运行时（Pyodide，首次较慢）...</div>
+
+<div id="result" style="display:none">
+  <div class="mcg">
+    <div class="mc"><div class="mcl">策略收益</div><div class="mcv" id="mTotal">—</div></div>
+    <div class="mc"><div class="mcl">买入持有</div><div class="mcv" id="mBh">—</div></div>
+    <div class="mc"><div class="mcl">最大回撤</div><div class="mcv" id="mDD">—</div></div>
+    <div class="mc"><div class="mcl">夏普比率</div><div class="mcv" id="mSharpe">—</div></div>
+    <div class="mc"><div class="mcl">交易次数</div><div class="mcv" id="mTrades">—</div></div>
+  </div>
+  <div class="cw"><canvas id="chart"></canvas></div>
+</div>
+
+<div class="note" id="dataNote"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js"></script>
+<script>
+let pyodide=null, chart=null;
+const $=s=>document.getElementById(s);
+const setStatus=t=>$('status').textContent=t;
+
+const PY=`
+import json, math, statistics
+lines = csv_text.replace("\\r","").strip().split("\\n")
+rows = lines[1:]
+dates=[]; closes=[]
+for r in rows:
+    p = r.split(",")
+    if len(p) < 5: continue
+    try: c = float(p[4])
+    except: continue
+    dates.append(p[0]); closes.append(c)
+dates=dates[-504:]; closes=closes[-504:]
+
+cash=10000.0; pos=0.0; invested=False; buy_price=0.0; ref=closes[0]; comm=0.001
+equity=[]; bh=[]; init=closes[0]; trades=0
+for c in closes:
+    if not invested:
+        ref=max(ref,c)
+        if c <= ref*0.95:
+            pos=(cash*(1-comm))/c; cash=0.0; invested=True; buy_price=c; trades+=1
+    else:
+        if c >= buy_price*1.10:
+            cash=pos*c*(1-comm); pos=0.0; invested=False; ref=c; trades+=1
+    equity.append(cash+pos*c)
+    bh.append(10000.0*c/init)
+def maxdd(s):
+    peak=s[0]; m=0.0
+    for v in s:
+        peak=max(peak,v); m=min(m,(v-peak)/peak)
+    return m
+rets=[equity[i]/equity[i-1]-1 for i in range(1,len(equity)) if equity[i-1]>0]
+sd=statistics.pstdev(rets) if len(rets)>1 else 0
+sharpe=(statistics.mean(rets)/sd*math.sqrt(252)) if sd>0 else 0
+out={"dates":dates,"equity":equity,"bh":bh,"total":equity[-1]/equity[0]-1,
+     "bh_total":bh[-1]/bh[0]-1,"mdd":maxdd(equity),"sharpe":sharpe,"trades":trades,"n":len(closes)}
+json.dumps(out)
+`;
+
+function synth(){
+  let p=300, rows=["Date,Open,High,Low,Close,Volume"], d=new Date('2023-01-01');
+  for(let i=0;i<520;i++){
+    p=p*(1+(Math.random()-0.48)*0.02);
+    const ds=d.toISOString().slice(0,10), v=p.toFixed(2);
+    rows.push(`${ds},${v},${v},${v},${v},1000000`);
+    d.setDate(d.getDate()+1);
+  }
+  return rows.join("\n");
+}
+
+let KEY=localStorage.getItem('td_key')||'';
+
+function tdToCsv(values){
+  // Twelve Data 返回最新在前；转成 旧→新 的 CSV
+  const rows=["Date,Open,High,Low,Close,Volume"];
+  for(let i=values.length-1;i>=0;i--){
+    const v=values[i];
+    rows.push(`${v.datetime},${v.open},${v.high},${v.low},${v.close},${v.volume||0}`);
+  }
+  return rows.join("\n");
+}
+
+async function getData(sym){
+  if(!KEY) return {csv:synth(),source:'合成示例数据（未填 Twelve Data Key）',live:false};
+  const today=new Date().toISOString().slice(0,10);
+  const cacheKey=`td_${sym}_${today}`;
+  const cached=localStorage.getItem(cacheKey);
+  if(cached) return {csv:cached,source:`Twelve Data（${sym}，今日缓存）`,live:true};
+  try{
+    const url=`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=1day&outputsize=520&apikey=${KEY}`;
+    const r=await fetch(url);
+    const j=await r.json();
+    if(j.status==='error'||!Array.isArray(j.values)) throw new Error(j.message||'无数据');
+    const csv=tdToCsv(j.values);
+    try{localStorage.setItem(cacheKey,csv);}catch(e){}
+    return {csv,source:`Twelve Data 实时（${sym}）`,live:true};
+  }catch(e){
+    return {csv:synth(),source:`数据获取失败（${e.message}），用合成数据兜底`,live:false};
+  }
+}
+
+async function runBacktest(){
+  $('run').disabled=true;
+  const sym=$('sym').value.trim()||'qqq.us';
+  setStatus('正在拉取行情数据...');
+  const data=await getData(sym);
+  const nRows=data.csv.split('\n').length-1;
+  if(nRows<10){ setStatus(`没拿到足够数据（仅 ${nRows} 行）。代码 ${sym} 可能不对，或数据源被拦。`); $('run').disabled=false; return; }
+  setStatus('正在浏览器内运行回测...');
+  let res;
+  try{
+    pyodide.globals.set('csv_text', data.csv);
+    res=JSON.parse(pyodide.runPython(PY));
+  }catch(e){ setStatus('回测出错：'+e.message); $('run').disabled=false; return; }
+
+  const pct=v=>(v>=0?'+':'')+(v*100).toFixed(1)+'%';
+  $('result').style.display='block';
+  $('mTotal').textContent=pct(res.total); $('mTotal').className='mcv '+(res.total>=0?'upt':'dnt');
+  $('mBh').textContent=pct(res.bh_total); $('mBh').className='mcv '+(res.bh_total>=0?'upt':'dnt');
+  $('mDD').textContent=(res.mdd*100).toFixed(1)+'%'; $('mDD').className='mcv dnt';
+  $('mSharpe').textContent=res.sharpe.toFixed(2);
+  $('mTrades').textContent=res.trades;
+
+  if(chart)chart.destroy();
+  chart=new Chart($('chart'),{type:'line',data:{labels:res.dates,datasets:[
+    {label:'策略',data:res.equity,borderColor:'#5dcaa5',borderWidth:2,pointRadius:0,tension:.1},
+    {label:'买入持有',data:res.bh,borderColor:'#85b7eb',borderWidth:1.5,pointRadius:0,borderDash:[4,3],tension:.1}
+  ]},options:{responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:'index'},
+    plugins:{legend:{labels:{color:'#a8a69e',boxWidth:12}}},
+    scales:{x:{ticks:{color:'#74726b',maxTicksLimit:6},grid:{display:false}},
+            y:{ticks:{color:'#74726b',callback:v=>'$'+v.toFixed(0)},grid:{color:'rgba(255,255,255,.06)'}}}}});
+
+  setStatus(`✓ 完成 · 数据来源：${data.source} · ${res.n} 个交易日`);
+  $('dataNote').innerHTML=`<b>说明：</b>Pyodide 在浏览器内跑完回测并出图 ✅。`+
+    (data.live?'数据来自 Twelve Data 实时行情 ✅ —— 整条链路全通了。':'当前为合成数据（未填 Key 或获取失败）⚠️ —— 填入 Twelve Data Key 即可换成真实行情。')+
+    ` 收益曲线、回撤、夏普都是真算出来的（已含 0.1% 手续费）。`;
+  $('run').disabled=false;
+}
+
+if(KEY)$('key').value='已保存（点这里更换）';
+$('key').onfocus=function(){if(this.value.startsWith('已保存'))this.value='';};
+$('keySave').onclick=()=>{
+  const v=$('key').value.trim();
+  if(!v||v.startsWith('已保存')){ if(confirm('打开 Twelve Data 免费注册页？'))window.open('https://twelvedata.com/register','_blank'); return; }
+  KEY=v; localStorage.setItem('td_key',v); $('key').value='已保存（点这里更换）';
+  setStatus('Key 已保存 ✅ 点「运行回测」拉真实数据');
+};
+
+(async()=>{
+  try{
+    pyodide=await loadPyodide();
+    setStatus(KEY?'Pyodide 就绪 ✅ 点「运行回测」开始':'Pyodide 就绪 ✅ 先填 Twelve Data Key 才有真实数据');
+    $('run').disabled=false;
+    $('run').onclick=runBacktest;
+  }catch(e){ setStatus('Pyodide 加载失败：'+e.message); }
+})();
+</script>
+</body>
+</html>
